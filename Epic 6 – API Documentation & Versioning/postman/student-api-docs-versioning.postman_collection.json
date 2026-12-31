@@ -1,0 +1,522 @@
+{
+  "info": {
+    "name": "Student API Docs and Versioning",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "host",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "userEmail",
+      "value": ""
+    },
+    {
+      "key": "userPassword",
+      "value": ""
+    },
+    {
+      "key": "userToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@example.com"
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "sid",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1 OpenAPI spec available",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/v3/api-docs",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('Documents v1 and v2', () => { pm.expect(j.paths).to.have.property('/api/v1/students'); pm.expect(j.paths).to.have.property('/api/v2/students'); });",
+              "pm.test('Bearer scheme defined', () => pm.expect(j.components.securitySchemes.bearerAuth.scheme).to.eql('bearer'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 Swagger UI opens",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/swagger-ui/index.html",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 Register",
+      "request": {
+        "method": "POST",
+        "url": "{{host}}/api/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{userEmail}}\", \"password\": \"{{userPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set('userEmail','doc'+Date.now()+'@example.com');",
+              "pm.collectionVariables.set('userPassword','Test-'+Math.random().toString(36).slice(2,12));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 Login",
+      "request": {
+        "method": "POST",
+        "url": "{{host}}/api/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{userEmail}}\", \"password\": \"{{userPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('userToken', pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 v1 no token",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/v1/students",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 v1 create",
+      "request": {
+        "method": "POST",
+        "url": "{{host}}/api/v1/students",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Asha Reddy\", \"email\": \"asha{{$timestamp}}@example.com\", \"age\": 21}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('sid', pm.response.json().id);",
+              "pm.test('v1 has name', () => pm.expect(pm.response.json()).to.have.property('name'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 v1 get",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/v1/students/{{sid}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('v1 has name, no fullName', () => { const j = pm.response.json(); pm.expect(j).to.have.property('name'); pm.expect(j).to.not.have.property('fullName'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8 v1 list",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/v1/students",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('v1 list is an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9 v1 update",
+      "request": {
+        "method": "PUT",
+        "url": "{{host}}/api/v1/students/{{sid}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Asha Reddy\", \"email\": \"asha{{$timestamp}}@example.com\", \"age\": 21}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 v1 invalid body",
+      "request": {
+        "method": "POST",
+        "url": "{{host}}/api/v1/students",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"\", \"email\": \"wrong\", \"age\": 10}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 v2 get (fullName)",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/v2/students/{{sid}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('v2 has fullName, no name', () => { const j = pm.response.json(); pm.expect(j).to.have.property('fullName'); pm.expect(j).to.not.have.property('name'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 v2 list (paged)",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/v2/students",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Page structure', () => { const j = pm.response.json(); pm.expect(j).to.have.keys('content','page','size','totalElements','totalPages'); pm.expect(j.totalElements).to.be.above(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 v2 filter + sort + page",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/v2/students?name=asha&minAge=18&sortBy=name&direction=desc&page=0&size=5",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Size is 5', () => pm.expect(pm.response.json().size).to.eql(5));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 v2 invalid sortBy",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/v2/students?sortBy=password",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 v2 size too big",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/v2/students?size=500",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 External posts v1",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/v1/external/posts?userId=1",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Count 10', () => pm.expect(pm.response.json().count).to.eql(10));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 USER delete forbidden",
+      "request": {
+        "method": "DELETE",
+        "url": "{{host}}/api/v1/students/{{sid}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 Admin login",
+      "request": {
+        "method": "POST",
+        "url": "{{host}}/api/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('adminToken', pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 ADMIN delete",
+      "request": {
+        "method": "DELETE",
+        "url": "{{host}}/api/v1/students/{{sid}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
